@@ -1,9 +1,8 @@
 import argparse
-import importlib
-import pkgutil
 import shutil
+import subprocess
 
-from . import commands
+from .commands import register
 
 
 def main():
@@ -11,13 +10,7 @@ def main():
     if shutil.which("nix") is None:
         parser.exit(1, "flk: error: nix executable not found on PATH\n")
 
-    subparsers = parser.add_subparsers(required=True)
-
-    for info in pkgutil.iter_modules(commands.__path__):
-        module = importlib.import_module(f".{info.name}", commands.__name__)
-
-        if hasattr(module, "register"):
-            module.register(subparsers)
+    register(parser.add_subparsers(required=True))
 
     args, remaining = parser.parse_known_args()
     if getattr(args, "forward_args", False):
@@ -25,4 +18,7 @@ def main():
     elif remaining:
         parser.error(f"unrecognized arguments: {' '.join(remaining)}")
 
-    args.func(args)
+    status = subprocess.Popen(args.build_command(args)).wait()
+    if status:
+        # Shells report signal termination as 128 plus the signal number.
+        raise SystemExit(128 - status if status < 0 else status)

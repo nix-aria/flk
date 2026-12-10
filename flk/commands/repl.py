@@ -1,7 +1,3 @@
-import shlex
-
-from flk.lib import exit, os_launch
-
 # Nix options whose operands could be mistaken for flake references.
 OPTION_ARITY = {
     "--arg": 2,
@@ -41,12 +37,11 @@ def needs_default_flake(arguments):
     return True
 
 
-def run(args):
+def build_command(args):
     command = ["nix", "repl", *args.forwarded_args]
     if needs_default_flake(args.forwarded_args):
         command.append(".")
-    if status := os_launch(shlex.join(command)).wait():
-        exit(status)
+    return command
 
 
 def register(subparsers):
@@ -54,4 +49,4 @@ def register(subparsers):
         help="Start a Nix REPL (defaults to the current flake)",
         add_help=False,
     )
-    parser.set_defaults(func=run, forward_args=True)
+    parser.set_defaults(build_command=build_command, forward_args=True)
